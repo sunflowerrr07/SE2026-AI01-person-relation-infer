@@ -28,9 +28,14 @@ class RelationGNN(nn.Module):
         self.decoder = nn.Sequential(nn.Linear(hidden_dim + 1, hidden_dim), nn.ReLU(), nn.Linear(hidden_dim, 1))
         self.model_version = 'gnn-experimental-v1'
         self.trained = False
+        self.training_metadata = {}
 
     def forward(self, graph, pairs):
-        hidden = self.conv1(graph.x, graph.edge_index, graph.edge_weight).relu()
+        features = graph.x
+        normalization = self.training_metadata.get('normalization')
+        if normalization:
+            features = (features - features.new_tensor(normalization['mean'])) / features.new_tensor(normalization['std'])
+        hidden = self.conv1(features, graph.edge_index, graph.edge_weight).relu()
         hidden = self.conv2(hidden, graph.edge_index, graph.edge_weight)
         source, target = pairs[:, 0], pairs[:, 1]
         symmetric_features = hidden[source] * hidden[target]
@@ -64,14 +69,18 @@ def predict_relations(model, cooccurrence, entity_features, person_ids, pairs=No
     if not all(0 <= value <= 1 for value in probabilities):
         raise ValueError('model produced invalid probabilities')
     return [{'source': person_ids[int(pair[0])], 'target': person_ids[int(pair[1])],
-             'probability': probability, 'uncertain': not model.trained or 0.45 <= probability <= 0.55,
-             'model_version': model.model_version, 'model_status': 'trained' if model.trained else 'untrained'}
+             'probability': probability,
+             'uncertain': not model.trained or model.training_metadata.get('synthetic', False) or 0.45 <= probability <= 0.55,
+             'model_version': model.model_version, 'model_status': 'trained' if model.trained else 'untrained',
+             'training_synthetic': model.training_metadata.get('synthetic'),
+             'model_purpose': model.training_metadata.get('purpose', 'experimental inference')}
             for pair, probability in zip(candidates.cpu().tolist(), probabilities, strict=True)]
 
 
 def save_checkpoint(model, path, model_version, trained=False):
     torch.save({'input_dim': model.input_dim, 'hidden_dim': model.hidden_dim,
-                'model_version': model_version, 'trained': trained, 'state_dict': model.state_dict()}, path)
+                'model_version': model_version, 'trained': trained, 'state_dict': model.state_dict(),
+                'training_metadata': model.training_metadata}, path)
 
 
 def load_checkpoint(path):
@@ -80,4 +89,5 @@ def load_checkpoint(path):
     model.load_state_dict(checkpoint['state_dict'])
     model.model_version = checkpoint['model_version']
     model.trained = checkpoint['trained']
+    model.training_metadata = checkpoint.get('training_metadata', {})
     return model

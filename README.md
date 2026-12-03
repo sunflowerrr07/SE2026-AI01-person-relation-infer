@@ -3,6 +3,8 @@
 
 项目规范见 [AGENTS.md](AGENTS.md)，分阶段计划见 [开发计划](docs/superpowers/plans/2026-11-12-development-plan.md)。
 
+人员互动 GNN 已提供独立 CPU 训练与评测入口，含可复现合成样本、来源隔离划分和非图基线，见 [训练操作说明](docs/gnn-training.md)。合成指标仅用于验证流程，不作为真实场景验收依据；现有 Mock 演示仍使用原入口。
+
 M1 核心后端已按用户缩定范围封存，见 [验收记录](docs/m1-acceptance.md)。M2 的 Mock 和本地媒体运行方式见 [视觉流水线说明](ai_pipeline/README.md)。
 
 M2 本地实验范围已验收。M3 的 PyG 推理、M2 数据衔接和多跳查询使用方式见 [M3 实现说明](docs/m3-implementation.md)。当前测试环境安装 CPU 版 PyTorch；后续启用 GPU 时须切换到与 torchvision 一致的 CUDA wheel。
