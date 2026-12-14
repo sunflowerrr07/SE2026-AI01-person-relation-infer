@@ -1,0 +1,13 @@
+{
+  "repository": "memory",
+  "nodes": 5000,
+  "edges": 4999,
+  "max_hops": 4,
+  "queries": 100,
+  "concurrency": 1,
+  "p50_ms": 0.0034999102354049683,
+  "p95_ms": 0.00409991480410099,
+  "max_ms": 0.022399937734007835,
+  "python": "3.12.14",
+  "platform": "Windows"
+}

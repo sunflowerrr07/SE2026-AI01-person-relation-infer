@@ -1,0 +1,20 @@
+{
+  "synthetic_input": true,
+  "probability_calibrated": false,
+  "windows": [
+    {
+      "window_start": 0.0,
+      "window_end": 1.0,
+      "predictions": [
+        {
+          "source": "mock-1",
+          "target": "mock-2",
+          "probability": 0.5602245926856995,
+          "uncertain": true,
+          "model_version": "gnn-experimental-v1",
+          "model_status": "untrained"
+        }
+      ]
+    }
+  ]
+}

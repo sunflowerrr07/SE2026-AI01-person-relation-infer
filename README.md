@@ -5,6 +5,19 @@
 
 人员互动 GNN 已提供独立 CPU 训练与评测入口，含可复现合成样本、来源隔离划分和非图基线，见 [训练操作说明](docs/gnn-training.md)。合成指标仅用于验证流程，不作为真实场景验收依据；现有 Mock 演示仍使用原入口。
 
+## 已归档成果
+
+2026-12-14 将本地已完成的代码、设计文档、计划书 PDF/页面预览和合成实验产物一并归档。文档位于根目录及 `docs/`，计划书的两轮渲染位于 `plan_render_v11/` 和 `plan_render_v11_iter2/`。
+
+- `data/interaction-demo-001/`：明确标识的合成动画、画面预览、对应特征和脚本标签。
+- `data/training-synthetic/samples.json`：可复现的合成带标签图数据。
+- `data/gnn-training/synthetic-cpu-001/`：合成数据训练的最佳检查点、训练历史和独立测试报告；不证明真实场景准确率。
+- `data/m2-mock-demo.json`、`data/m3-gnn-demo.json`：Mock/未训练 GNN 演示结果；`data/m3-query-benchmark.json` 仅是内存仓储本地计时，不代表真实 Neo4j 性能。
+- `start-dev.ps1`：本地演示启动脚本；未配置 `API_TOKEN` 时为当前会话随机生成令牌，前后端使用同一令牌。
+- `ai_pipeline/verify_video.py`：本地 YOLOv8/ByteTrack 观测导出入口，需另备授权视频和本地权重，不生成互动真值标签。
+
+以上 `data/` 文件是逐项选入的合成实验归档；其他 `data/` 内容继续被忽略。环境依赖、测试临时文件、运行数据库、审计记录、用户上传媒体和原始视频均不归档到 GitHub。
+
 M1 核心后端已按用户缩定范围封存，见 [验收记录](docs/m1-acceptance.md)。M2 的 Mock 和本地媒体运行方式见 [视觉流水线说明](ai_pipeline/README.md)。
 
 M2 本地实验范围已验收。M3 的 PyG 推理、M2 数据衔接和多跳查询使用方式见 [M3 实现说明](docs/m3-implementation.md)。当前测试环境安装 CPU 版 PyTorch；后续启用 GPU 时须切换到与 torchvision 一致的 CUDA wheel。

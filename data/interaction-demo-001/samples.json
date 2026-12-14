@@ -1,0 +1,134 @@
+{
+  "dataset_version": "synthetic-interaction-video-v1",
+  "feature_spec": "synthetic-video-track-v1:mean_bbox_center_xy,total_normalized_path_length,observed_fraction",
+  "synthetic": true,
+  "purpose": "Synthetic pipeline verification only; not evidence of real-world accuracy.",
+  "media": {
+    "path": "interaction-demo.mp4",
+    "fps": 10,
+    "width": 640,
+    "height": 360,
+    "duration_seconds": 10,
+    "renderer": "OpenCV vector animation"
+  },
+  "windows": [
+    {
+      "schema_version": "interaction-window-v0.1",
+      "group_id": "synthetic-demo-group-001",
+      "video_id": "synthetic-demo-video-001",
+      "window_start": 0.0,
+      "window_end": 10.0,
+      "nodes": [
+        {
+          "id": "track-1",
+          "features": [
+            0.29,
+            0.525,
+            0.03543488532423622,
+            1.0
+          ]
+        },
+        {
+          "id": "track-2",
+          "features": [
+            0.52,
+            0.525,
+            0.03543488532423622,
+            1.0
+          ]
+        },
+        {
+          "id": "track-3",
+          "features": [
+            0.79,
+            0.525,
+            0.09430656712634278,
+            1.0
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "source": "track-1",
+          "target": "track-2",
+          "weight": 0.8159999999999987,
+          "co_occurrence_count": 100,
+          "total_duration_seconds": 9.999999999999979,
+          "avg_normalized_distance": 0.23000000000000012,
+          "algorithm_version": "cooccurrence-v1"
+        },
+        {
+          "source": "track-1",
+          "target": "track-3",
+          "weight": 0.5999999999999988,
+          "co_occurrence_count": 100,
+          "total_duration_seconds": 9.999999999999979,
+          "avg_normalized_distance": 0.5,
+          "algorithm_version": "cooccurrence-v1"
+        },
+        {
+          "source": "track-2",
+          "target": "track-3",
+          "weight": 0.7839999999999988,
+          "co_occurrence_count": 100,
+          "total_duration_seconds": 9.999999999999979,
+          "avg_normalized_distance": 0.26999999999999996,
+          "algorithm_version": "cooccurrence-v1"
+        }
+      ],
+      "pair_labels": [
+        {
+          "source": "track-1",
+          "target": "track-2",
+          "label": 1,
+          "label_status": "labeled",
+          "annotation_version": "synthetic-scripted-v1",
+          "review_status": "synthetic_scripted",
+          "evidence": [
+            {
+              "start_seconds": 2.0,
+              "end_seconds": 5.2,
+              "start_frame": 20,
+              "end_frame_exclusive": 52,
+              "description": "Track 1 raises an arm and Track 2 reciprocates with a raised arm in the same interval."
+            }
+          ]
+        },
+        {
+          "source": "track-1",
+          "target": "track-3",
+          "label": 0,
+          "label_status": "labeled",
+          "annotation_version": "synthetic-scripted-v1",
+          "review_status": "synthetic_scripted",
+          "evidence": [
+            {
+              "start_seconds": 0.0,
+              "end_seconds": 10.0,
+              "start_frame": 0,
+              "end_frame_exclusive": 100,
+              "description": "Track 3 reads independently throughout; no reciprocal response with Track 1 is scripted."
+            }
+          ]
+        },
+        {
+          "source": "track-2",
+          "target": "track-3",
+          "label": 0,
+          "label_status": "labeled",
+          "annotation_version": "synthetic-scripted-v1",
+          "review_status": "synthetic_scripted",
+          "evidence": [
+            {
+              "start_seconds": 0.0,
+              "end_seconds": 10.0,
+              "start_frame": 0,
+              "end_frame_exclusive": 100,
+              "description": "Track 3 reads independently throughout; no reciprocal response with Track 2 is scripted."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

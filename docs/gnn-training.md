@@ -20,6 +20,18 @@
 
 命令输出和 JSON 的 `synthetic=true`、`purpose`、`real_world_acceptance=false` 均保留来源说明。合成权重用于既有推理接口时，每条预测包含 `training_synthetic=true`，仍标记 `uncertain=true`。
 
+## 一段已生成的合成视频
+
+`data/interaction-demo-001/interaction-demo.mp4` 是 10 秒、10 FPS、640×360 的矢量动画，画面全程标有 `SYNTHETIC SAMPLE / NOT REAL FOOTAGE`。Track 1 与 Track 2 在 2.0–5.2 秒内相互挥手；Track 3 独立阅读。配套 `samples.json` 对前一配对标 1、其余两对在清晰可见的完整窗口标 0，并记录可回看的秒数和帧号。它只有一个视频组，可验证加载器及媒体/注释对齐，**不能单独用于当前 train/val/test 训练**：训练至少需要三个相互独立的 `group_id`，每个集合都须有已标注配对。
+
+重新生成到新目录（拒绝覆盖已有输出）：
+
+```powershell
+.\.venv\Scripts\python.exe -m ai_pipeline.generate_interaction_video --output-dir data/interaction-demo-002
+```
+
+节点四维 `feature_spec` 按同一套逐帧匿名轨迹框计算，列顺序为：窗口平均框中心 x、窗口平均框中心 y、归一化图像空间轨迹总长度、观察帧比例。它们是人工绘制的合成轨迹代理特征，不是模型自动检测结果，也没有从标签字段派生。边权使用项目已有 `cooccurrence-v1` 窗口公式。真实实验须替换为授权视频上的人工复核标签，以及训练和推理一致、预先冻结的真实特征提取规范；不能把这段动画冒充真实采集或人工审核样本。
+
 ## 输入文件约定与真实数据替换
 
 `--input` 可以指向一个 JSON 文件，或一个目录。目录模式递归读取全部 `*.json`，因此**输入目录只能放同一版本的样本文件**；报告、切分记录和检查点放在输入目录之外。正式样本默认目录为 `data/training/`，不会自动生成或混入合成样本。

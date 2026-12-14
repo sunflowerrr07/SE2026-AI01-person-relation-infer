@@ -1,0 +1,23 @@
+{
+  "mode": "mock",
+  "synthetic": true,
+  "frames_processed": 3,
+  "source_name": "frames",
+  "window_seconds": 1.0,
+  "coordinate_system": "normalized_image_xyxy",
+  "identity_scope": "single_sequence_track",
+  "tracking": "synthetic",
+  "relations": [
+    {
+      "source": "mock-1",
+      "target": "mock-2",
+      "window_start": 0.0,
+      "window_end": 1.0,
+      "co_occurrence_count": 3,
+      "total_duration_seconds": 0.30000000000000004,
+      "avg_normalized_distance": 0.20000000000000004,
+      "strength": 0.42,
+      "algorithm_version": "cooccurrence-v1"
+    }
+  ]
+}
