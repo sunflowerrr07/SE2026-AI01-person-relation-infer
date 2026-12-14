@@ -2,9 +2,15 @@ import { defineStore } from 'pinia'
 import { request } from './api'
 
 export const useDashboard = defineStore('dashboard', {
-  state: () => ({ token: '', tasks: [], selected: '', people: [], relations: [], result: null, events: [], neighbors: [], error: '', busy: false }),
+  state: () => ({ token: '', pipelineMode: 'yolo', tasks: [], selected: '', people: [], relations: [], result: null, events: [], neighbors: [], error: '', busy: false }),
   actions: {
     async call(path, options) { return request(path, this.token, options) },
+    async loadHealth() {
+      try {
+        const health = await request('/health', '')
+        if (health?.pipeline_mode) this.pipelineMode = health.pipeline_mode
+      } catch { /* ignore health probe errors */ }
+    },
     async refreshTasks() { this.tasks = await this.call('/api/v1/tasks') },
     async upload(file) {
       const data = new FormData()

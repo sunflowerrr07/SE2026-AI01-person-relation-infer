@@ -22,7 +22,24 @@ class GraphInput(BaseModel):
     properties: dict = Field(default_factory=dict)
 
 
-def create_app(*, repository, audit_path, task_path, tokens):
+def _select_entity_features(info, input_dim):
+    mean_x, mean_y = info['mean_center']
+    if input_dim == 2:
+        return [float(mean_x), float(mean_y)]
+    if input_dim == 4:
+        return [float(mean_x), float(mean_y), float(info.get('path_length', 0.0)), float(info.get('observed_fraction', 0.0))]
+    features = info.get('features')
+    if isinstance(features, list) and len(features) == input_dim:
+        return [float(v) for v in features]
+    raise ValueError(f'GNN expects {input_dim} features per entity')
+
+
+def create_app(*, repository, audit_path, task_path, tokens,
+               pipeline_mode='yolo', yolo_weights=None, gnn_checkpoint=None,
+               window_seconds=None, max_frames=300):
+    if pipeline_mode not in ('mock', 'yolo'):
+        raise ValueError('pipeline_mode must be mock or yolo')
+    effective_window_seconds = (10.0 if pipeline_mode == 'yolo' else 1.0) if window_seconds is None else float(window_seconds)
     app = FastAPI()
     app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'], allow_methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'], allow_headers=['Authorization', 'Content-Type'])
     audit = PersistentAuditLog(audit_path)
@@ -86,7 +103,7 @@ def create_app(*, repository, audit_path, task_path, tokens):
 
     @app.get('/health')
     def health(request: Request):
-        return envelope(request, {'status': 'ok'})
+        return envelope(request, {'status': 'ok', 'pipeline_mode': pipeline_mode, 'gnn_checkpoint_loaded': bool(gnn_checkpoint)})
 
     @app.post('/api/v1/tasks/analyze', status_code=201)
     def create_task(body: TaskInput, request: Request, user=Depends(principal)):
@@ -160,35 +177,90 @@ def create_app(*, repository, audit_path, task_path, tokens):
         return envelope(request, transition(task_id, user, 'cancelled', 'queued'))
 
     def run_demo(task_id, path):
+        inserted_persons = []
         try:
             from ai_pipeline.run import run_pipeline
-            from ai_pipeline.gnn import RelationGNN
+            from ai_pipeline.gnn import RelationGNN, load_checkpoint
             from ai_pipeline.gnn_run import infer_m2_report
             import torch
             with sqlite3.connect(task_path) as db:
                 db.execute('UPDATE tasks SET progress = 20 WHERE id = ?', (task_id,))
-            report = run_pipeline(path, mode='mock', window_seconds=1, max_frames=300)
+            report = run_pipeline(
+                path,
+                mode=pipeline_mode,
+                window_seconds=effective_window_seconds,
+                max_frames=max_frames,
+                weights=yolo_weights,
+            )
             with sqlite3.connect(task_path) as db:
                 db.execute('UPDATE tasks SET progress = 60 WHERE id = ?', (task_id,))
-            with torch.random.fork_rng(devices=[]):
-                torch.manual_seed(42)
-                model = RelationGNN(2)
-            result = infer_m2_report(model, report, {'mock-1': [1, 0], 'mock-2': [0, 1]})
-            for identifier in ('mock-1', 'mock-2'):
-                repository.put_person(task_id, identifier, {'version': 1})
+            if gnn_checkpoint:
+                model = load_checkpoint(gnn_checkpoint)
+            else:
+                with torch.random.fork_rng(devices=[]):
+                    torch.manual_seed(42)
+                    model = RelationGNN(2)
+            entities = report.get('entities')
+            if entities is None:
+                fallback_ids = sorted({edge['source'] for edge in report['relations']} | {edge['target'] for edge in report['relations']})
+                entities = {identifier: {'first_seen': 0.0, 'last_seen': 0.0, 'mean_center': [0.5, 0.5], 'path_length': 0.0, 'observed_fraction': 1.0} for identifier in fallback_ids}
+            entity_features = {identifier: _select_entity_features(info, model.input_dim) for identifier, info in sorted(entities.items())}
+            if entity_features and report['relations']:
+                result = infer_m2_report(model, report, entity_features)
+            else:
+                result = {'synthetic_input': report['synthetic'], 'probability_calibrated': False, 'windows': []}
+            result['mode'] = report['mode']
+            result['tracking'] = report['tracking']
+            result['frames_processed'] = report['frames_processed']
+            result['detected_entities'] = sorted(entity_features)
+            for identifier, info in sorted(entities.items()):
+                repository.put_person(task_id, identifier, {
+                    'version': 1,
+                    'first_seen': info.get('first_seen', 0.0),
+                    'last_seen': info.get('last_seen', 0.0),
+                })
+                inserted_persons.append(identifier)
+            edge_strengths = {
+                (edge['window_start'], tuple(sorted((edge['source'], edge['target'])))): edge['strength']
+                for edge in report['relations']
+            }
+            aggregated = {}
             for window in result['windows']:
                 for prediction in window['predictions']:
-                    repository.put_relation(task_id, prediction['source'], prediction['target'], {'strength': next(edge['strength'] for edge in report['relations'] if edge['window_start'] == window['window_start']), 'confidence': prediction['probability'], 'uncertain': True, 'model_version': prediction['model_version'], 'synthetic': True})
+                    pair = tuple(sorted((prediction['source'], prediction['target'])))
+                    strength = edge_strengths[(window['window_start'], pair)]
+                    entry = aggregated.setdefault(pair, {
+                        'source': pair[0],
+                        'target': pair[1],
+                        'strengths': [],
+                        'confidences': [],
+                        'uncertain': False,
+                        'model_version': prediction['model_version'],
+                        'model_status': prediction['model_status'],
+                    })
+                    entry['strengths'].append(strength)
+                    entry['confidences'].append(prediction['probability'])
+                    entry['uncertain'] = entry['uncertain'] or bool(prediction['uncertain'])
+            for entry in aggregated.values():
+                repository.put_relation(task_id, entry['source'], entry['target'], {
+                    'strength': sum(entry['strengths']) / len(entry['strengths']),
+                    'confidence': sum(entry['confidences']) / len(entry['confidences']),
+                    'uncertain': entry['uncertain'],
+                    'model_version': entry['model_version'],
+                    'model_status': entry['model_status'],
+                    'synthetic': report['synthetic'],
+                })
             with sqlite3.connect(task_path) as db:
                 db.execute('UPDATE tasks SET status = ?, progress = 100, result = ?, error = NULL WHERE id = ?', ('succeeded', json.dumps(result), task_id))
-        except Exception:
-            for identifier in ('mock-1', 'mock-2'):
+        except Exception as exc:
+            for identifier in inserted_persons:
                 try:
                     repository.delete_person(task_id, identifier)
                 except Exception:
                     pass
+            message = '分析失败，请检查 YOLOv8/PyG 依赖或权重配置。' if isinstance(exc, (ImportError, FileNotFoundError)) else '分析失败，请检查服务配置或媒体文件。'
             with sqlite3.connect(task_path) as db:
-                db.execute('UPDATE tasks SET status = ?, error = ? WHERE id = ?', ('failed', '演示分析失败，请检查服务配置。', task_id))
+                db.execute('UPDATE tasks SET status = ?, error = ? WHERE id = ?', ('failed', message, task_id))
 
     @app.post('/api/v1/tasks/{task_id}/run-demo', status_code=202)
     def start_demo(task_id: str, request: Request, background: BackgroundTasks, user=Depends(principal)):

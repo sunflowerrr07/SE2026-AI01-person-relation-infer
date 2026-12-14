@@ -1,11 +1,19 @@
 param([switch]$Backend)
 
 $projectRoot = $PSScriptRoot
-$python = Join-Path $projectRoot '.venv\Scripts\python.exe'
 $frontend = Join-Path $projectRoot 'frontend'
 
-if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
-    Write-Error "Python environment not found: $python"
+$pythonCandidates = @()
+if (-not [string]::IsNullOrWhiteSpace($env:PYTHON_EXE)) { $pythonCandidates += $env:PYTHON_EXE }
+if (-not [string]::IsNullOrWhiteSpace($env:CONDA_PREFIX)) { $pythonCandidates += (Join-Path $env:CONDA_PREFIX 'python.exe') }
+$pythonCandidates += @(
+    'C:\Users\Admin\anaconda3\envs\pytorch-learn\python.exe',
+    (Join-Path $projectRoot '.venv\Scripts\python.exe')
+)
+$python = $pythonCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+
+if (-not $python) {
+    Write-Error 'Python environment not found. Activate your Anaconda environment (e.g. pytorch-learn) or set $env:PYTHON_EXE.'
     exit 1
 }
 
@@ -25,7 +33,29 @@ if ($Backend) {
     $env:API_USER = 'developer'
     $env:API_ROLE = 'admin'
     $env:GRAPH_REPOSITORY = 'memory'
+    if ([string]::IsNullOrWhiteSpace($env:PIPELINE_MODE)) {
+        $env:PIPELINE_MODE = 'yolo'
+    }
+    if ($env:PIPELINE_MODE -eq 'yolo' -and [string]::IsNullOrWhiteSpace($env:YOLO_WEIGHTS)) {
+        foreach ($candidate in @('models\yolov8n.pt', 'yolov8n.pt', 'weights\yolov8n.pt')) {
+            $full = Join-Path $projectRoot $candidate
+            if (Test-Path -LiteralPath $full -PathType Leaf) {
+                $env:YOLO_WEIGHTS = $full
+                break
+            }
+        }
+    }
+    if ($env:PIPELINE_MODE -eq 'yolo' -and [string]::IsNullOrWhiteSpace($env:YOLO_WEIGHTS)) {
+        Write-Error 'YOLOv8 weights not found. Place yolov8n.pt under models\ or set $env:YOLO_WEIGHTS (or set $env:PIPELINE_MODE="mock" explicitly).'
+        exit 1
+    }
+    Write-Host "Using Python: $python"
     Write-Host 'Starting backend at http://127.0.0.1:8000'
+    if ($env:PIPELINE_MODE -eq 'yolo') {
+        Write-Host ('Pipeline mode: yolo (weights: ' + $env:YOLO_WEIGHTS + ')')
+    } else {
+        Write-Host 'Pipeline mode: mock (explicitly requested)'
+    }
     Write-Host ('Local session token (keep private): ' + $env:API_TOKEN)
     & $python -m uvicorn backend.app.config:create_from_environment --factory
     exit $LASTEXITCODE
